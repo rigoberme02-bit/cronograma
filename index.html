@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0" />
+<title>Cronograma</title>
+<meta name="description" content="Organizador diario: bandeja de entrada de tareas y cronograma con hora." />
+
+<!-- PWA: manifest real -->
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#000000" />
+
+<!-- iOS: instalación como app -->
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Cronograma" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+
+<!-- Favicons -->
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --accent:#FFFFFF;
+    --accent-ink:#000000;
+    --bg:#000000;
+    --panel:#1C1C1E;
+    --panel-hi:#2C2C2E;
+    --panel-2:#1E1E1E;
+    --text:#FFFFFF;
+    --text-dim:#8E8E93;
+    --line:#333333;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{ background:var(--accent); color:var(--accent-ink); }
+  ::-webkit-scrollbar{ width:8px; height:8px; }
+  ::-webkit-scrollbar-thumb{ background:var(--panel-hi); border-radius:8px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+
+  #app{ display:flex; height:100vh; height:100dvh; width:100vw; }
+
+  /* ---------- PWA install banner ---------- */
+  .pwa-banner{
+    position:fixed; left:50%; transform:translateX(-50%) translateY(120%);
+    bottom:16px; z-index:200;
+    width:min(420px, calc(100vw - 24px));
+    background:var(--panel); border:1px solid var(--line); border-radius:18px;
+    padding:14px 12px 14px 16px;
+    display:flex; align-items:center; gap:12px;
+    box-shadow:0 12px 32px rgba(0,0,0,.5);
+    transition:transform .35s cubic-bezier(.2,.8,.2,1);
+  }
+  .pwa-banner.show{ transform:translateX(-50%) translateY(0); }
+  .pwa-icon{ font-size:22px; flex-shrink:0; }
+  .pwa-text{ display:flex; flex-direction:column; gap:2px; flex:1; min-width:0; }
+  .pwa-text strong{ font-size:13.5px; }
+  .pwa-text span{ font-size:12px; color:var(--text-dim); line-height:1.4; }
+  .pwa-cta{
+    background:var(--accent); color:var(--accent-ink); border:none; border-radius:9999px;
+    padding:9px 16px; font-weight:700; font-size:13px; cursor:pointer; flex-shrink:0;
+  }
+  .pwa-close{
+    background:none; border:none; color:var(--text-dim); font-size:14px; cursor:pointer;
+    flex-shrink:0; padding:4px;
+  }
+  .pwa-close:hover{ color:var(--text); }
+  @media (max-width: 480px){
+    .pwa-banner{ bottom:calc(72px + env(safe-area-inset-bottom)); }
+  }
+
+  /* ---------- INBOX (left) ---------- */
+  #inbox{
+    width:340px; min-width:340px;
+    padding:20px 18px;
+    display:flex; flex-direction:column;
+    background:var(--bg);
+    border-right:1px solid var(--line);
+    height:100%;
+  }
+  .pill-btn{
+    background:#fff; color:#000;
+    border:none; border-radius:9999px;
+    padding:11px 18px;
+    font-weight:600; font-size:14px;
+    display:inline-flex; align-items:center; gap:8px;
+    box-shadow:0 6px 16px rgba(0,0,0,.35);
+    cursor:pointer; width:fit-content;
+    transition:transform .15s ease, opacity .15s ease;
+  }
+  .pill-btn:hover{ transform:scale(1.03); }
+  .pill-btn:active{ transform:scale(.97); }
+
+  #inbox-input-row{
+    margin-top:16px;
+    display:flex; align-items:center; gap:8px;
+    background:var(--panel); border-radius:9999px;
+    padding:6px 6px 6px 16px;
+    border:1px solid var(--line);
+  }
+  #inbox-input{
+    flex:1; background:transparent; border:none; outline:none;
+    color:var(--text); font-size:14px; padding:8px 0;
+  }
+  #inbox-input::placeholder{ color:var(--text-dim); }
+  #inbox-add{
+    width:34px; height:34px; border-radius:50%;
+    background:var(--panel-hi); border:none; color:var(--text);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; flex-shrink:0; font-size:18px;
+    transition:transform .15s ease, background .15s ease;
+  }
+  #inbox-add:hover{ background:var(--accent); color:var(--accent-ink); transform:scale(1.05); }
+
+  #inbox-list{
+    margin-top:14px; overflow-y:auto; flex:1;
+    display:flex; flex-direction:column; gap:8px;
+    padding-bottom:20px;
+  }
+  .inbox-item{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:13px 14px;
+    font-size:14px; font-weight:500;
+    cursor:grab;
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    transition:background .15s ease, transform .1s ease, opacity .15s ease;
+  }
+  .inbox-item:hover{ background:var(--panel-hi); }
+  .inbox-item.dragging{ opacity:.35; }
+  .inbox-item .del{
+    color:var(--text-dim); background:none; border:none; cursor:pointer;
+    font-size:16px; padding:2px 4px; border-radius:6px; flex-shrink:0;
+  }
+  .inbox-item .del:hover{ color:#FF453A; background:rgba(255,69,58,.1); }
+
+  #inbox-empty{
+    margin-top:60px; text-align:center; color:var(--text-dim);
+    display:flex; flex-direction:column; align-items:center; gap:16px;
+    padding:0 10px;
+  }
+  #inbox-empty .circle{
+    width:76px; height:76px; border-radius:50%;
+    background:var(--panel); display:flex; align-items:center; justify-content:center;
+  }
+  #inbox-empty h3{ color:var(--text); font-size:19px; font-weight:700; margin:0; line-height:1.3; }
+  #inbox-empty p{ font-size:13px; line-height:1.55; margin:0; }
+
+  /* ---------- TIMELINE (right) ---------- */
+  #timeline-panel{
+    flex:1; background:var(--panel-2);
+    display:flex; flex-direction:column;
+    height:100%; position:relative;
+    min-width:0;
+  }
+  #tl-header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:20px 24px 14px 24px; gap:12px; flex-wrap:wrap;
+  }
+  #tl-title-row{ display:flex; align-items:center; gap:10px; }
+  #tl-month-label{
+    font-size:26px; font-weight:800; letter-spacing:-.02em;
+    background:none; border:none; color:var(--text); cursor:pointer;
+    display:flex; align-items:center; gap:6px;
+  }
+  .nav-arrows{ display:flex; align-items:center; gap:14px; color:var(--text-dim); }
+  .nav-arrows button{
+    background:none; border:none; color:var(--text); font-size:18px; cursor:pointer;
+    width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  }
+  .nav-arrows button:hover{ background:var(--panel-hi); }
+  .nav-arrows .sep{ color:var(--line); }
+
+  #view-select{
+    display:flex; background:var(--panel-hi); border-radius:9999px; padding:4px; gap:2px;
+  }
+  #view-select button{
+    border:none; background:transparent; color:var(--text-dim);
+    font-size:13px; font-weight:600; padding:8px 14px; border-radius:9999px; cursor:pointer;
+    white-space:nowrap;
+  }
+  #view-select button.active{ background:#fff; color:#000; }
+
+  #util-icons{ display:flex; gap:8px; }
+  .util-btn{
+    width:38px; height:38px; border-radius:50%; background:var(--panel-hi);
+    border:none; color:var(--text); display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-size:15px;
+  }
+  .util-btn:hover{ background:var(--line); }
+
+  #date-strip{
+    display:flex; padding:6px 24px 16px 24px; gap:4px;
+    border-bottom:1px solid var(--line);
+    overflow-x:auto;
+  }
+  .date-cell{
+    flex:1; min-width:56px; display:flex; flex-direction:column; align-items:center; gap:6px;
+    padding:6px 4px; cursor:pointer; border-radius:14px; background:none; border:none;
+  }
+  .date-cell .dow{ font-size:12px; color:var(--text-dim); font-weight:600; }
+  .date-cell .num{
+    width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:14px; font-weight:700; color:var(--text);
+  }
+  .date-cell.active .dow{ color:var(--text); }
+  .date-cell.active .num{ background:var(--accent); color:var(--accent-ink); }
+  .date-cell .load{ font-size:9px; color:var(--text-dim); height:10px; letter-spacing:1px; }
+
+  #timeline-scroll{ flex:1; overflow-y:auto; position:relative; padding:24px 24px 120px 24px; }
+  #timeline-canvas{ position:relative; min-height:100%; }
+
+  .tl-line{
+    position:absolute; left:78px; top:0; bottom:0; width:0;
+    border-left:2px dashed var(--line);
+  }
+
+  .task-block{
+    position:relative; display:flex; align-items:flex-start; gap:14px;
+    padding:14px 0; margin-left:0;
+  }
+  .task-time{ width:64px; flex-shrink:0; font-size:12px; color:var(--text-dim); font-weight:600; text-align:right; padding-top:8px; }
+  .task-node{
+    width:32px; height:32px; border-radius:50%; background:var(--accent); color:var(--accent-ink);
+    display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:14px;
+    position:relative; z-index:2; border:3px solid var(--panel-2);
+  }
+  .task-body{ flex:1; padding-top:2px; min-width:0; }
+  .task-body .t-time{ font-size:12px; color:var(--text-dim); font-weight:600; display:flex; align-items:center; gap:4px; }
+  .task-body .t-title{ font-size:15px; font-weight:700; margin-top:2px; word-break:break-word; }
+  .task-block.done .t-title{ text-decoration:line-through; opacity:.45; }
+  .task-block.done .t-time{ opacity:.45; }
+  .task-check{
+    width:24px; height:24px; border-radius:50%; border:2px solid var(--text-dim);
+    background:none; cursor:pointer; flex-shrink:0; margin-top:4px;
+    display:flex; align-items:center; justify-content:center; color:transparent;
+    transition:all .15s ease;
+  }
+  .task-check:hover{ border-color:var(--text); }
+  .task-block.done .task-check{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+  .task-del{
+    background:none; border:none; color:var(--text-dim); cursor:pointer; font-size:15px;
+    opacity:0; transition:opacity .15s ease; padding:4px; flex-shrink:0;
+  }
+  .task-block:hover .task-del{ opacity:1; }
+  .task-del:hover{ color:#FF453A; }
+
+  #now-indicator{
+    position:absolute; left:78px; right:0; height:0; border-top:2px solid #FF453A;
+    z-index:3; display:flex; align-items:center;
+  }
+  #now-indicator::before{
+    content:''; width:9px; height:9px; border-radius:50%; background:#FF453A;
+    position:absolute; left:-5px; top:-5.5px;
+  }
+  #now-label{
+    position:absolute; left:-90px; top:-11px; font-size:11px; color:var(--text-dim); white-space:nowrap;
+    background:var(--panel-2); padding:0 4px;
+  }
+
+  #empty-timeline{
+    text-align:center; color:var(--text-dim); margin-top:80px; padding:0 20px;
+  }
+  #empty-timeline .circle{
+    width:64px; height:64px; border-radius:50%; background:var(--panel); margin:0 auto 16px auto;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #empty-timeline h3{ color:var(--text); font-size:16px; margin:0 0 6px 0; }
+  #empty-timeline p{ font-size:13px; margin:0; line-height:1.5; }
+
+  #drop-ghost{
+    position:absolute; left:78px; right:0; height:2px; background:var(--accent);
+    border-radius:2px; z-index:5; display:none; pointer-events:none;
+  }
+  #drop-ghost .lbl{
+    position:absolute; left:-90px; top:-10px; font-size:11px; font-weight:700; color:var(--text);
+    background:var(--panel-hi); padding:2px 8px; border-radius:8px; white-space:nowrap;
+  }
+
+  #fab{
+    position:absolute; right:28px; bottom:28px; width:58px; height:58px; border-radius:50%;
+    background:#fff; color:#000; border:none; font-size:26px; cursor:pointer;
+    box-shadow:0 8px 24px rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center;
+    transition:transform .15s ease; z-index:10;
+  }
+  #fab:hover{ transform:scale(1.06); }
+  #fab:active{ transform:scale(.94); }
+
+  /* ---------- MODALS ---------- */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,.6); backdrop-filter:blur(6px);
+    display:none; align-items:center; justify-content:center; z-index:100; padding:20px;
+  }
+  .modal-overlay.open{ display:flex; }
+  .modal-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:22px;
+    padding:22px; width:100%; max-width:360px;
+    animation:pop .18s ease;
+  }
+  @keyframes pop{ from{ transform:scale(.94); opacity:0; } to{ transform:scale(1); opacity:1; } }
+  .modal-card h3{ margin:0 0 16px 0; font-size:18px; font-weight:800; }
+  .modal-card label{ font-size:12px; color:var(--text-dim); font-weight:600; display:block; margin:12px 0 6px 0; }
+  .modal-card input[type=text], .modal-card input[type=time]{
+    width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:12px;
+    padding:11px 12px; color:var(--text); font-size:14px; outline:none;
+  }
+  .icon-grid{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  .icon-opt{
+    width:38px; height:38px; border-radius:50%; background:var(--panel-2); border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:16px;
+  }
+  .icon-opt.sel{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+
+  .repeat-grid{ display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .repeat-opt{
+    background:var(--panel-2); border:1px solid var(--line); border-radius:9999px;
+    padding:8px 12px; font-size:12.5px; font-weight:600; color:var(--text-dim); cursor:pointer;
+  }
+  .repeat-opt.sel{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  #tm-weekly-days{ margin-top:10px; }
+  .days-grid{ display:flex; gap:6px; flex-wrap:wrap; }
+  .day-opt{
+    width:38px; height:38px; border-radius:50%; background:var(--panel-2); border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:12px; font-weight:700; color:var(--text-dim);
+  }
+  .day-opt.sel{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+
+  .repeat-badge{
+    font-size:10px; color:var(--text-dim); display:inline-flex; align-items:center; gap:3px; margin-left:6px;
+  }
+  .modal-actions{ display:flex; gap:10px; margin-top:20px; }
+  .modal-btn{
+    flex:1; padding:12px; border-radius:12px; border:none; font-weight:700; font-size:14px; cursor:pointer;
+  }
+  .modal-btn.primary{ background:var(--accent); color:var(--accent-ink); }
+  .modal-btn.secondary{ background:var(--panel-2); color:var(--text); border:1px solid var(--line); }
+
+  .accent-grid{ display:flex; gap:10px; flex-wrap:wrap; margin-top:6px; }
+  .accent-opt{
+    width:36px; height:36px; border-radius:50%; cursor:pointer; border:2px solid transparent;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .accent-opt.sel{ border-color:var(--text); }
+  .theme-grid{ display:flex; gap:10px; margin-top:6px; }
+  .theme-opt{
+    flex:1; border-radius:12px; padding:12px 8px; cursor:pointer; border:1.5px solid var(--line);
+    text-align:center; font-size:12px; font-weight:600; color:var(--text-dim);
+  }
+  .theme-opt.sel{ border-color:var(--accent); color:var(--text); }
+  .theme-swatch{ width:100%; height:28px; border-radius:8px; margin-bottom:8px; }
+
+  /* ---------- MOBILE ---------- */
+  #mobile-tabs{ display:none; }
+  @media (max-width: 820px){
+    html, body{ overscroll-behavior-y: none; }
+    #app{ flex-direction:column; }
+    #inbox{
+      width:100%; min-width:0; height:auto; border-right:none; border-bottom:1px solid var(--line);
+      display:none; flex:1; padding:calc(16px + env(safe-area-inset-top)) 16px 16px 16px;
+    }
+    #inbox.mobile-active{ display:flex; }
+    #timeline-panel{ display:none; flex:1; }
+    #timeline-panel.mobile-active{ display:flex; }
+    #mobile-tabs{
+      display:flex; background:var(--panel); border-top:1px solid var(--line);
+      padding:8px 12px calc(8px + env(safe-area-inset-bottom)) 12px; gap:8px; flex-shrink:0;
+    }
+    #mobile-tabs button{
+      flex:1; background:none; border:none; color:var(--text-dim); font-size:14px; font-weight:700;
+      padding:12px; border-radius:14px; cursor:pointer; -webkit-tap-highlight-color:transparent;
+    }
+    #mobile-tabs button.active{ background:var(--panel-hi); color:var(--text); }
+
+    /* tipografía y touch targets más grandes */
+    #tl-month-label{ font-size:22px; }
+    #tl-header{ padding:calc(16px + env(safe-area-inset-top)) 16px 10px 16px; flex-wrap:wrap; }
+    #view-select{ order:3; width:100%; }
+    #view-select button{ padding:10px 12px; font-size:13.5px; }
+    #date-strip{ padding:6px 10px 14px 10px; }
+    .date-cell{ min-width:44px; padding:8px 2px; }
+    .date-cell .num{ width:34px; height:34px; font-size:15px; }
+    #timeline-scroll{ padding:16px 12px 130px 12px; touch-action: pan-y; }
+    .task-time{ width:46px; font-size:11.5px; }
+    .task-node{ width:36px; height:36px; font-size:15px; }
+    .task-body .t-title{ font-size:16px; }
+    .task-check{ width:28px; height:28px; }
+    .task-del{ opacity:1; font-size:17px; padding:8px; }
+    #fab{ right:18px; bottom:calc(18px + env(safe-area-inset-bottom)); width:60px; height:60px; font-size:28px; }
+    .util-btn{ width:42px; height:42px; font-size:16px; }
+    #inbox-input-row{ padding:8px 8px 8px 18px; }
+    #inbox-input{ font-size:16px; padding:10px 0; } /* 16px+ evita zoom automático en iOS */
+    .inbox-item{ padding:15px 14px; font-size:15px; }
+    .pill-btn{ padding:12px 18px; font-size:14.5px; }
+    .modal-card{ border-radius:24px 24px 0 0; position:fixed; left:0; right:0; bottom:0; max-width:100%;
+      padding:20px 18px calc(20px + env(safe-area-inset-bottom)) 18px; max-height:85vh; overflow-y:auto; }
+    .modal-overlay{ align-items:flex-end; padding:0; }
+    .modal-overlay.open{ display:flex; }
+    #swipe-hint{
+      position:absolute; top:50%; transform:translateY(-50%);
+      font-size:22px; color:var(--text-dim); opacity:0; pointer-events:none; transition:opacity .2s ease;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="install-banner" class="pwa-banner">
+  <span class="pwa-icon">⬇️</span>
+  <div class="pwa-text">
+    <strong>Instalar Cronograma</strong>
+    <span>Úsala como app, con ícono propio y sin barra del navegador.</span>
+  </div>
+  <button id="install-btn" class="pwa-cta">Instalar</button>
+  <button id="install-dismiss" class="pwa-close">✕</button>
+</div>
+
+<div id="ios-install-banner" class="pwa-banner">
+  <span class="pwa-icon">📲</span>
+  <div class="pwa-text">
+    <strong>Instalar en iPhone/iPad</strong>
+    <span>Toca <b>Compartir</b> <span style="font-weight:700;">⎋</span> y luego <b>"Agregar a pantalla de inicio"</b>.</span>
+  </div>
+  <button id="ios-install-dismiss" class="pwa-close">✕</button>
+</div>
+
+<div id="app">
+
+  <!-- INBOX -->
+  <aside id="inbox">
+    <button class="pill-btn" id="inbox-pill">📥 Bandeja de entrada</button>
+
+    <div id="inbox-input-row">
+      <input id="inbox-input" type="text" placeholder="Agregar una nueva tarea a la bandeja..." maxlength="120" />
+      <button id="inbox-add" title="Agregar">+</button>
+    </div>
+
+    <div id="inbox-list"></div>
+
+    <div id="inbox-empty" style="display:none;">
+      <div class="circle">📥</div>
+      <h3>Tus pensamientos no<br/>estructurados</h3>
+      <p>Anota las tareas y las ideas a medida que vayan surgiendo.<br/><br/>Muévelas a tu cronograma cuando estés listo para programarlas.</p>
+    </div>
+  </aside>
+
+  <!-- TIMELINE -->
+  <main id="timeline-panel">
+    <div id="tl-header">
+      <div id="tl-title-row">
+        <button id="tl-month-label"></button>
+        <div class="nav-arrows">
+          <button id="prev-day">‹</button>
+          <span class="sep">|</span>
+          <button id="next-day">›</button>
+        </div>
+      </div>
+      <div id="view-select">
+        <button class="active" data-view="dia">Día</button>
+        <button data-view="varios">Varios días</button>
+        <button data-view="semana">Semana</button>
+        <button data-view="mes">Mes</button>
+      </div>
+      <div id="util-icons">
+        <button class="util-btn" id="btn-completed" title="Tareas completadas">✓</button>
+        <button class="util-btn" id="btn-settings" title="Ajustes">⚙</button>
+      </div>
+    </div>
+
+    <div id="date-strip"></div>
+
+    <div id="timeline-scroll">
+      <div id="timeline-canvas">
+        <div class="tl-line"></div>
+        <div id="drop-ghost"><div class="lbl" id="drop-ghost-lbl"></div></div>
+        <div id="now-indicator" style="display:none;"><span id="now-label"></span></div>
+        <div id="tasks-container"></div>
+        <div id="empty-timeline" style="display:none;">
+          <div class="circle">🕐</div>
+          <h3>Nada programado todavía</h3>
+          <p>Arrastra una tarea de la bandeja aquí, o usa el botón + para crear una directamente.</p>
+        </div>
+      </div>
+    </div>
+
+    <button id="fab" title="Nueva tarea con hora">+</button>
+  </main>
+
+</div>
+
+<div id="mobile-tabs">
+  <button id="tab-inbox" class="active">📥 Bandeja</button>
+  <button id="tab-timeline">🕐 Cronograma</button>
+</div>
+
+<!-- MODAL: new/edit task -->
+<div class="modal-overlay" id="task-modal">
+  <div class="modal-card">
+    <h3 id="task-modal-title">Nueva tarea</h3>
+    <label>Título</label>
+    <input type="text" id="tm-title" maxlength="120" placeholder="ej. Hora de levantarse" />
+    <label>Hora</label>
+    <input type="time" id="tm-time" />
+    <label>Icono</label>
+    <div class="icon-grid" id="tm-icons"></div>
+    <label>Repetir</label>
+    <div class="repeat-grid" id="tm-repeat"></div>
+    <div id="tm-weekly-days" style="display:none;">
+      <div class="days-grid" id="tm-days"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" id="tm-cancel">Cancelar</button>
+      <button class="modal-btn primary" id="tm-save">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: confirm delete (para tareas repetitivas) -->
+<div class="modal-overlay" id="delete-modal">
+  <div class="modal-card">
+    <h3>Eliminar tarea repetitiva</h3>
+    <p style="font-size:13px; color:var(--text-dim); margin:0 0 4px 0; line-height:1.5;">Esta tarea se repite. ¿Qué quieres eliminar?</p>
+    <div class="modal-actions" style="flex-direction:column;">
+      <button class="modal-btn secondary" id="del-only-day" style="width:100%;">Solo este día</button>
+      <button class="modal-btn primary" id="del-all-series" style="width:100%; background:#FF453A; color:#fff;">Toda la serie</button>
+      <button class="modal-btn secondary" id="del-cancel" style="width:100%;">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: completed tasks -->
+<div class="modal-overlay" id="completed-modal">
+  <div class="modal-card">
+    <h3>Tareas completadas hoy</h3>
+    <div id="completed-list" style="display:flex; flex-direction:column; gap:8px; max-height:340px; overflow-y:auto;"></div>
+    <div class="modal-actions">
+      <button class="modal-btn secondary" id="completed-close" style="flex:none; width:100%;">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: settings -->
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal-card">
+    <h3>Ajustes de apariencia</h3>
+    <label>Color de acento</label>
+    <div class="accent-grid" id="accent-grid"></div>
+    <label>Tema</label>
+    <div class="theme-grid" id="theme-grid"></div>
+    <div class="modal-actions">
+      <button class="modal-btn primary" id="settings-close" style="flex:none; width:100%;">Listo</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- STATE ---------------- */
+  const STORAGE_KEY = "cronograma_tasks_v1";
+  const PREFS_KEY = "cronograma_prefs_v1";
+  const ICONS = ["⏰","🌙","💧","🏃","🍳","💼","📚","🧘","🎯","☕","🛒","💤"];
+  const ACCENTS = ["#FFFFFF","#0A84FF","#30D158","#FF9F0A","#FF453A","#BF5AF2","#64D2FF","#FFD60A"];
+  const THEMES = {
+    dark:  { bg:"#000000", panel:"#1C1C1E", panelHi:"#2C2C2E", panel2:"#1E1E1E", text:"#FFFFFF", textDim:"#8E8E93", line:"#333333", label:"Oscuro", swatch:"#000000" },
+    slate: { bg:"#0B0F14", panel:"#151B23", panelHi:"#212A35", panel2:"#111720", text:"#F2F5F8", textDim:"#8792A0", line:"#26303B", label:"Pizarra", swatch:"#0B0F14" },
+    light: { bg:"#F5F5F7", panel:"#FFFFFF", panelHi:"#EDEDF0", panel2:"#FBFBFC", text:"#1C1C1E", textDim:"#6E6E73", line:"#E2E2E5", label:"Claro", swatch:"#F5F5F7" }
+  };
+
+  let tasks = loadTasks();
+  let prefs = loadPrefs();
+  let selectedDate = new Date();
+  selectedDate.setHours(0,0,0,0);
+  let editingTaskId = null;
+  let modalIcon = ICONS[0];
+  let modalRepeatType = 'none'; // 'none' | 'daily' | 'weekly'
+  let modalRepeatDays = [];     // array of 0-6 for weekly
+  let deleteTargetId = null;
+  let mobileView = "inbox";
+  const REPEAT_OPTIONS = [
+    { key:'none',  label:'No se repite' },
+    { key:'daily', label:'Cada día' },
+    { key:'weekly',label:'Semanalmente' }
+  ];
+
+  function loadTasks(){
+    let data;
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      data = raw ? JSON.parse(raw) : null;
+    }catch(e){ data = null; }
+
+    if(!data){
+      // seed example data matching the reference on first run
+      const today = new Date(); today.setHours(0,0,0,0);
+      const iso = today.toISOString().slice(0,10);
+      data = [
+        {id: cryptoId(), title:"¡Hora de levantarse!", status:"scheduled", date: iso, time:"04:30", icon:"⏰", repeat:{type:'daily', days:[]}, doneDates:[], skipDates:[]},
+        {id: cryptoId(), title:"Desconexión", status:"scheduled", date: iso, time:"22:00", icon:"🌙", repeat:{type:'daily', days:[]}, doneDates:[], skipDates:[]},
+      ];
+    }
+
+    // migración: tareas antiguas con `done` booleano y sin `repeat`/`doneDates`
+    data.forEach(t => {
+      if(!t.repeat) t.repeat = { type:'none', days:[] };
+      if(!Array.isArray(t.doneDates)){
+        t.doneDates = (t.done && t.date) ? [t.date] : [];
+      }
+      if(!Array.isArray(t.skipDates)) t.skipDates = [];
+      delete t.done;
+    });
+    return data;
+  }
+  function saveTasks(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
+
+  function loadPrefs(){
+    try{
+      const raw = localStorage.getItem(PREFS_KEY);
+      if(raw) return JSON.parse(raw);
+    }catch(e){}
+    return { accent:"#FFFFFF", theme:"dark" };
+  }
+  function savePrefs(){ localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); }
+
+  function cryptoId(){ return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,8); }
+
+  /* ---------------- THEME / ACCENT ---------------- */
+  function contrastInk(hex){
+    const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+    const lum = (0.299*r + 0.587*g + 0.114*b)/255;
+    return lum > 0.6 ? "#000000" : "#FFFFFF";
+  }
+  function applyTheme(){
+    const t = THEMES[prefs.theme] || THEMES.dark;
+    const root = document.documentElement.style;
+    root.setProperty('--bg', t.bg);
+    root.setProperty('--panel', t.panel);
+    root.setProperty('--panel-hi', t.panelHi);
+    root.setProperty('--panel-2', t.panel2);
+    root.setProperty('--text', t.text);
+    root.setProperty('--text-dim', t.textDim);
+    root.setProperty('--line', t.line);
+    root.setProperty('--accent', prefs.accent);
+    root.setProperty('--accent-ink', contrastInk(prefs.accent));
+    document.querySelector('meta[name=theme-color]').setAttribute('content', t.bg);
+  }
+
+  /* ---------------- DATE HELPERS ---------------- */
+  const DOW = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
+  const MONTHS = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+  function isoDate(d){ return d.toISOString().slice(0,10); }
+  function sameDay(a,b){ return isoDate(a)===isoDate(b); }
+  function addDays(d,n){ const nd = new Date(d); nd.setDate(nd.getDate()+n); return nd; }
+
+  /* ---------------- RENDER: INBOX ---------------- */
+  const inboxList = document.getElementById('inbox-list');
+  const inboxEmpty = document.getElementById('inbox-empty');
+
+  function renderInbox(){
+    const items = tasks.filter(t => t.status === 'inbox');
+    inboxList.innerHTML = '';
+    inboxEmpty.style.display = items.length ? 'none' : 'flex';
+    items.forEach(t => {
+      const el = document.createElement('div');
+      el.className = 'inbox-item';
+      el.draggable = true;
+      el.dataset.id = t.id;
+      el.innerHTML = `<span>${escapeHtml(t.title)}</span><button class="del" data-id="${t.id}">✕</button>`;
+      el.addEventListener('dragstart', e => {
+        el.classList.add('dragging');
+        e.dataTransfer.setData('text/plain', t.id);
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      el.addEventListener('dragend', () => el.classList.remove('dragging'));
+      // touch fallback: tap to open scheduling modal
+      el.addEventListener('click', (e) => {
+        if(e.target.closest('.del')) return;
+        openTaskModal(t.id);
+      });
+      inboxList.appendChild(el);
+    });
+    inboxList.querySelectorAll('.del').forEach(b => {
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        deleteTask(b.dataset.id);
+      });
+    });
+  }
+
+  function escapeHtml(s){
+    const d = document.createElement('div'); d.textContent = s; return d.innerHTML;
+  }
+
+  document.getElementById('inbox-add').addEventListener('click', addInboxTask);
+  document.getElementById('inbox-input').addEventListener('keydown', e => { if(e.key === 'Enter') addInboxTask(); });
+  function addInboxTask(){
+    const input = document.getElementById('inbox-input');
+    const val = input.value.trim();
+    if(!val) return;
+    tasks.push({ id: cryptoId(), title: val, status:'inbox', date:null, time:null, icon: ICONS[Math.floor(Math.random()*ICONS.length)], repeat:{type:'none', days:[]}, doneDates:[], skipDates:[] });
+    input.value = '';
+    saveTasks(); renderInbox(); renderDateStrip();
+  }
+
+  function deleteTask(id){
+    const t = tasks.find(x => x.id === id);
+    if(t && t.repeat && t.repeat.type !== 'none'){
+      deleteTargetId = id;
+      document.getElementById('delete-modal').classList.add('open');
+      return;
+    }
+    tasks = tasks.filter(x => x.id !== id);
+    saveTasks(); renderAll();
+  }
+
+  // borra solo la ocurrencia del día seleccionado (agrega excepción)
+  function deleteOccurrenceOnly(id, dateIso){
+    const t = tasks.find(x => x.id === id);
+    if(!t) return;
+    t.skipDates.push(dateIso);
+    saveTasks(); renderAll();
+  }
+
+  /* ---------------- RECURRENCIA: ¿ocurre esta tarea en esta fecha? ---------------- */
+  function occursOn(t, dateIso){
+    if(t.status !== 'scheduled') return false;
+    if(t.skipDates && t.skipDates.includes(dateIso)) return false;
+    if(dateIso < t.date) return false;
+    const rep = t.repeat || { type:'none', days:[] };
+    if(rep.type === 'none') return dateIso === t.date;
+    if(rep.type === 'daily') return true;
+    if(rep.type === 'weekly'){
+      const weekday = new Date(dateIso + 'T00:00:00').getDay();
+      const days = (rep.days && rep.days.length) ? rep.days : [new Date(t.date + 'T00:00:00').getDay()];
+      return days.includes(weekday);
+    }
+    return false;
+  }
+  function tasksForDate(dateIso){
+    return tasks.filter(t => occursOn(t, dateIso));
+  }
+
+  /* ---------------- RENDER: DATE STRIP ---------------- */
+  const dateStrip = document.getElementById('date-strip');
+  function renderDateStrip(){
+    dateStrip.innerHTML = '';
+    const start = addDays(selectedDate, -3);
+    for(let i=0;i<7;i++){
+      const d = addDays(start, i);
+      const cell = document.createElement('button');
+      cell.className = 'date-cell' + (sameDay(d, selectedDate) ? ' active' : '');
+      const count = tasksForDate(isoDate(d)).length;
+      const load = count === 0 ? '' : (count <= 3 ? '●'.repeat(count) : '●●●+');
+      cell.innerHTML = `<span class="dow">${DOW[d.getDay()]}</span><span class="num">${d.getDate()}</span><span class="load">${load}</span>`;
+      cell.addEventListener('click', () => { selectedDate = d; renderAll(); });
+      dateStrip.appendChild(cell);
+    }
+  }
+
+  /* ---------------- RENDER: TIMELINE ---------------- */
+  const tlMonthLabel = document.getElementById('tl-month-label');
+  const tasksContainer = document.getElementById('tasks-container');
+  const emptyTimeline = document.getElementById('empty-timeline');
+  const nowIndicator = document.getElementById('now-indicator');
+  const nowLabel = document.getElementById('now-label');
+
+  function timeToMinutes(t){ const [h,m] = t.split(':').map(Number); return h*60+m; }
+  function fmt12(t){
+    const [h,m] = t.split(':').map(Number);
+    const period = h >= 12 ? 'PM' : 'AM';
+    let hh = h % 12; if(hh === 0) hh = 12;
+    return `${hh}:${String(m).padStart(2,'0')} ${period}`;
+  }
+
+  function renderTimeline(){
+    tlMonthLabel.innerHTML = `${MONTHS[selectedDate.getMonth()]} ${selectedDate.getFullYear()} <span style="font-size:14px; color:var(--text-dim);">▾</span>`;
+
+    const dateIso = isoDate(selectedDate);
+    const dayTasks = tasksForDate(dateIso)
+      .sort((a,b) => timeToMinutes(a.time) - timeToMinutes(b.time));
+
+    tasksContainer.innerHTML = '';
+    emptyTimeline.style.display = dayTasks.length ? 'none' : 'block';
+
+    dayTasks.forEach((t, idx) => {
+      const isDone = t.doneDates.includes(dateIso);
+      const isRepeating = t.repeat && t.repeat.type !== 'none';
+      const block = document.createElement('div');
+      block.className = 'task-block' + (isDone ? ' done' : '');
+      block.dataset.id = t.id;
+
+      let gapNote = '';
+      if(idx < dayTasks.length - 1){
+        const diff = timeToMinutes(dayTasks[idx+1].time) - timeToMinutes(t.time);
+        if(diff > 0){
+          const h = Math.floor(diff/60), m = diff%60;
+          gapNote = `<div style="font-size:11px;color:var(--text-dim);margin-top:6px;display:flex;align-items:center;gap:4px;">🕐 Próxima en ${h>0? h+'h ':''}${m}m</div>`;
+        }
+      }
+
+      const repeatBadge = isRepeating ? `<span class="repeat-badge">🔁 ${repeatSummary(t.repeat)}</span>` : '';
+
+      block.innerHTML = `
+        <div class="task-time">${fmt12(t.time)}</div>
+        <div class="task-node">${t.icon || '⏰'}</div>
+        <div class="task-body">
+          <div class="t-time">${fmt12(t.time)}${repeatBadge}</div>
+          <div class="t-title">${escapeHtml(t.title)}</div>
+          ${gapNote}
+        </div>
+        <button class="task-check" data-id="${t.id}">✓</button>
+        <button class="task-del" data-id="${t.id}">✕</button>
+      `;
+      tasksContainer.appendChild(block);
+    });
+
+    tasksContainer.querySelectorAll('.task-check').forEach(b => {
+      b.addEventListener('click', () => toggleDone(b.dataset.id, dateIso));
+    });
+    tasksContainer.querySelectorAll('.task-del').forEach(b => {
+      b.addEventListener('click', () => deleteTask(b.dataset.id));
+    });
+    tasksContainer.querySelectorAll('.task-body').forEach(b => {
+      b.addEventListener('dblclick', () => openTaskModal(b.closest('.task-block').dataset.id));
+    });
+
+    // now indicator
+    const now = new Date();
+    if(sameDay(now, selectedDate)){
+      nowIndicator.style.display = 'flex';
+      const mins = now.getHours()*60 + now.getMinutes();
+      const top = 24 + (mins/1440) * Math.max(600, dayTasks.length * 90);
+      nowIndicator.style.top = top + 'px';
+      nowLabel.textContent = fmt12(`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`);
+    } else {
+      nowIndicator.style.display = 'none';
+    }
+  }
+
+  function toggleDone(id, dateIso){
+    const t = tasks.find(x => x.id === id);
+    if(!t) return;
+    const i = t.doneDates.indexOf(dateIso);
+    if(i === -1) t.doneDates.push(dateIso); else t.doneDates.splice(i,1);
+    saveTasks(); renderTimeline();
+  }
+
+  const DOW_SHORT = ["D","L","M","X","J","V","S"];
+  function repeatSummary(rep){
+    if(!rep || rep.type === 'none') return '';
+    if(rep.type === 'daily') return 'Cada día';
+    if(rep.type === 'weekly'){
+      if(!rep.days || !rep.days.length) return 'Semanalmente';
+      const sorted = [...rep.days].sort();
+      if(sorted.length === 7) return 'Cada día';
+      if(sorted.join(',') === '1,2,3,4,5') return 'Entre semana';
+      if(sorted.join(',') === '0,6') return 'Fines de semana';
+      return sorted.map(d => DOW_SHORT[d]).join(' ');
+    }
+    return '';
+  }
+
+  function renderAll(){
+    renderInbox();
+    renderDateStrip();
+    renderTimeline();
+  }
+
+  /* ---------------- DRAG & DROP onto timeline ---------------- */
+  const tlScroll = document.getElementById('timeline-scroll');
+  const dropGhost = document.getElementById('drop-ghost');
+  const dropGhostLbl = document.getElementById('drop-ghost-lbl');
+
+  tlScroll.addEventListener('dragover', e => {
+    e.preventDefault();
+    const rect = tasksContainer.getBoundingClientRect();
+    const y = e.clientY - rect.top;
+    const mins = Math.round(Math.max(0, Math.min(1439, (y / Math.max(rect.height,1)) * 1440)) / 5) * 5;
+    const hh = String(Math.floor(mins/60)).padStart(2,'0');
+    const mm = String(mins%60).padStart(2,'0');
+    dropGhost.style.display = 'block';
+    dropGhost.style.top = (y + tasksContainer.offsetTop) + 'px';
+    dropGhostLbl.textContent = fmt12(`${hh}:${mm}`);
+    dropGhost.dataset.time = `${hh}:${mm}`;
+  });
+  tlScroll.addEventListener('dragleave', e => {
+    if(e.target === tlScroll) dropGhost.style.display = 'none';
+  });
+  tlScroll.addEventListener('drop', e => {
+    e.preventDefault();
+    dropGhost.style.display = 'none';
+    const id = e.dataTransfer.getData('text/plain');
+    const time = dropGhost.dataset.time || '09:00';
+    const t = tasks.find(x => x.id === id);
+    if(t){
+      t.status = 'scheduled';
+      t.date = isoDate(selectedDate);
+      t.time = time;
+      saveTasks(); renderAll();
+    }
+  });
+  /* ---------------- NAV ---------------- */
+  document.getElementById('prev-day').addEventListener('click', () => { selectedDate = addDays(selectedDate,-1); renderAll(); });
+  document.getElementById('next-day').addEventListener('click', () => { selectedDate = addDays(selectedDate, 1); renderAll(); });
+  document.getElementById('tl-month-label').addEventListener('click', () => { selectedDate = new Date(); selectedDate.setHours(0,0,0,0); renderAll(); });
+
+  document.querySelectorAll('#view-select button').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#view-select button').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      if(b.dataset.view !== 'dia'){
+        // simplified: keep day view rendered, just acknowledge other views aren't built out
+        setTimeout(() => {
+          b.classList.remove('active');
+          document.querySelector('#view-select button[data-view="dia"]').classList.add('active');
+        }, 600);
+      }
+    });
+  });
+
+  /* ---------------- FAB / new task modal ---------------- */
+  const taskModal = document.getElementById('task-modal');
+  const tmTitle = document.getElementById('tm-title');
+  const tmTime = document.getElementById('tm-time');
+  const tmIcons = document.getElementById('tm-icons');
+  const tmSave = document.getElementById('tm-save');
+  const tmCancel = document.getElementById('tm-cancel');
+  const taskModalTitle = document.getElementById('task-modal-title');
+
+  function buildIconGrid(){
+    tmIcons.innerHTML = '';
+    ICONS.forEach(ic => {
+      const opt = document.createElement('div');
+      opt.className = 'icon-opt' + (ic === modalIcon ? ' sel' : '');
+      opt.textContent = ic;
+      opt.addEventListener('click', () => { modalIcon = ic; buildIconGrid(); });
+      tmIcons.appendChild(opt);
+    });
+  }
+
+  const tmRepeatEl = document.getElementById('tm-repeat');
+  const tmWeeklyDaysEl = document.getElementById('tm-weekly-days');
+  const tmDaysEl = document.getElementById('tm-days');
+
+  function buildRepeatGrid(){
+    tmRepeatEl.innerHTML = '';
+    REPEAT_OPTIONS.forEach(opt => {
+      const el = document.createElement('div');
+      el.className = 'repeat-opt' + (opt.key === modalRepeatType ? ' sel' : '');
+      el.textContent = opt.label;
+      el.addEventListener('click', () => {
+        modalRepeatType = opt.key;
+        if(opt.key === 'weekly' && modalRepeatDays.length === 0){
+          modalRepeatDays = [selectedDate.getDay()];
+        }
+        buildRepeatGrid();
+        tmWeeklyDaysEl.style.display = modalRepeatType === 'weekly' ? 'block' : 'none';
+        if(modalRepeatType === 'weekly') buildDaysGrid();
+      });
+      tmRepeatEl.appendChild(el);
+    });
+  }
+  function buildDaysGrid(){
+    tmDaysEl.innerHTML = '';
+    DOW.forEach((label, idx) => {
+      const el = document.createElement('div');
+      el.className = 'day-opt' + (modalRepeatDays.includes(idx) ? ' sel' : '');
+      el.textContent = label.charAt(0);
+      el.addEventListener('click', () => {
+        const i = modalRepeatDays.indexOf(idx);
+        if(i === -1) modalRepeatDays.push(idx); else modalRepeatDays.splice(i,1);
+        buildDaysGrid();
+      });
+      tmDaysEl.appendChild(el);
+    });
+  }
+
+  function openTaskModal(existingId){
+    editingTaskId = existingId || null;
+    if(existingId){
+      const t = tasks.find(x => x.id === existingId);
+      taskModalTitle.textContent = 'Editar tarea';
+      tmTitle.value = t.title;
+      tmTime.value = t.time || '09:00';
+      modalIcon = t.icon || ICONS[0];
+      modalRepeatType = (t.repeat && t.repeat.type) || 'none';
+      modalRepeatDays = (t.repeat && t.repeat.days) ? [...t.repeat.days] : [];
+    } else {
+      taskModalTitle.textContent = 'Nueva tarea';
+      tmTitle.value = '';
+      const now = new Date();
+      tmTime.value = `${String(now.getHours()).padStart(2,'0')}:${String(Math.ceil(now.getMinutes()/5)*5 % 60).padStart(2,'0')}`;
+      modalIcon = ICONS[0];
+      modalRepeatType = 'none';
+      modalRepeatDays = [];
+    }
+    buildIconGrid();
+    buildRepeatGrid();
+    tmWeeklyDaysEl.style.display = modalRepeatType === 'weekly' ? 'block' : 'none';
+    if(modalRepeatType === 'weekly') buildDaysGrid();
+    taskModal.classList.add('open');
+    setTimeout(() => tmTitle.focus(), 50);
+  }
+  function closeTaskModal(){ taskModal.classList.remove('open'); editingTaskId = null; }
+
+  document.getElementById('fab').addEventListener('click', () => openTaskModal(null));
+  tmCancel.addEventListener('click', closeTaskModal);
+  taskModal.addEventListener('click', e => { if(e.target === taskModal) closeTaskModal(); });
+
+  tmSave.addEventListener('click', () => {
+    const title = tmTitle.value.trim();
+    const time = tmTime.value || '09:00';
+    if(!title) { tmTitle.focus(); return; }
+    const repeat = { type: modalRepeatType, days: modalRepeatType === 'weekly' ? [...modalRepeatDays] : [] };
+    if(editingTaskId){
+      const t = tasks.find(x => x.id === editingTaskId);
+      t.title = title; t.time = time; t.icon = modalIcon; t.repeat = repeat;
+      t.status = 'scheduled';
+      if(!t.date) t.date = isoDate(selectedDate); // solo asigna fecha ancla si aún no tenía
+    } else {
+      tasks.push({ id: cryptoId(), title, status:'scheduled', date: isoDate(selectedDate), time, icon: modalIcon, repeat, doneDates:[], skipDates:[] });
+    }
+    saveTasks(); closeTaskModal(); renderAll();
+  });
+
+  /* ---------------- confirm delete modal (tareas repetitivas) ---------------- */
+  const deleteModal = document.getElementById('delete-modal');
+  document.getElementById('del-only-day').addEventListener('click', () => {
+    if(deleteTargetId) deleteOccurrenceOnly(deleteTargetId, isoDate(selectedDate));
+    deleteTargetId = null;
+    deleteModal.classList.remove('open');
+  });
+  document.getElementById('del-all-series').addEventListener('click', () => {
+    if(deleteTargetId){ tasks = tasks.filter(x => x.id !== deleteTargetId); saveTasks(); renderAll(); }
+    deleteTargetId = null;
+    deleteModal.classList.remove('open');
+  });
+  document.getElementById('del-cancel').addEventListener('click', () => {
+    deleteTargetId = null;
+    deleteModal.classList.remove('open');
+  });
+  deleteModal.addEventListener('click', e => { if(e.target === deleteModal){ deleteTargetId = null; deleteModal.classList.remove('open'); } });
+
+  /* ---------------- completed modal ---------------- */
+  const completedModal = document.getElementById('completed-modal');
+  const completedList = document.getElementById('completed-list');
+  document.getElementById('btn-completed').addEventListener('click', () => {
+    const dateIso = isoDate(selectedDate);
+    const done = tasksForDate(dateIso).filter(t => t.doneDates.includes(dateIso));
+    completedList.innerHTML = done.length ? '' : `<p style="color:var(--text-dim); font-size:13px;">Aún no completas tareas hoy.</p>`;
+    done.forEach(t => {
+      const row = document.createElement('div');
+      row.className = 'inbox-item';
+      row.innerHTML = `<span style="text-decoration:line-through; opacity:.6;">${t.icon} ${escapeHtml(t.title)}</span>`;
+      completedList.appendChild(row);
+    });
+    completedModal.classList.add('open');
+  });
+  document.getElementById('completed-close').addEventListener('click', () => completedModal.classList.remove('open'));
+  completedModal.addEventListener('click', e => { if(e.target === completedModal) completedModal.classList.remove('open'); });
+
+  /* ---------------- settings modal ---------------- */
+  const settingsModal = document.getElementById('settings-modal');
+  const accentGrid = document.getElementById('accent-grid');
+  const themeGrid = document.getElementById('theme-grid');
+
+  function buildAccentGrid(){
+    accentGrid.innerHTML = '';
+    ACCENTS.forEach(c => {
+      const opt = document.createElement('div');
+      opt.className = 'accent-opt' + (c === prefs.accent ? ' sel' : '');
+      opt.style.background = c;
+      opt.style.border = c === '#FFFFFF' ? '2px solid #444' : opt.style.border;
+      opt.addEventListener('click', () => { prefs.accent = c; savePrefs(); applyTheme(); buildAccentGrid(); });
+      accentGrid.appendChild(opt);
+    });
+  }
+  function buildThemeGrid(){
+    themeGrid.innerHTML = '';
+    Object.keys(THEMES).forEach(key => {
+      const t = THEMES[key];
+      const opt = document.createElement('div');
+      opt.className = 'theme-opt' + (key === prefs.theme ? ' sel' : '');
+      opt.innerHTML = `<div class="theme-swatch" style="background:${t.swatch}; border:1px solid ${t.line};"></div>${t.label}`;
+      opt.addEventListener('click', () => { prefs.theme = key; savePrefs(); applyTheme(); buildThemeGrid(); });
+      themeGrid.appendChild(opt);
+    });
+  }
+  document.getElementById('btn-settings').addEventListener('click', () => {
+    buildAccentGrid(); buildThemeGrid();
+    settingsModal.classList.add('open');
+  });
+  document.getElementById('settings-close').addEventListener('click', () => settingsModal.classList.remove('open'));
+  settingsModal.addEventListener('click', e => { if(e.target === settingsModal) settingsModal.classList.remove('open'); });
+
+  /* ---------------- mobile tabs ---------------- */
+  const inboxEl = document.getElementById('inbox');
+  const timelineEl = document.getElementById('timeline-panel');
+  function setMobileView(view){
+    mobileView = view;
+    inboxEl.classList.toggle('mobile-active', view === 'inbox');
+    timelineEl.classList.toggle('mobile-active', view === 'timeline');
+    document.getElementById('tab-inbox').classList.toggle('active', view === 'inbox');
+    document.getElementById('tab-timeline').classList.toggle('active', view === 'timeline');
+  }
+  document.getElementById('tab-inbox').addEventListener('click', () => setMobileView('inbox'));
+  document.getElementById('tab-timeline').addEventListener('click', () => setMobileView('timeline'));
+  function initMobileView(){
+    if(window.innerWidth <= 820) setMobileView('inbox');
+  }
+
+  /* ---------------- swipe entre días (móvil) ---------------- */
+  (function(){
+    let touchStartX = 0, touchStartY = 0, touching = false;
+    tlScroll.addEventListener('touchstart', e => {
+      if(window.innerWidth > 820) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      touching = true;
+    }, { passive:true });
+    tlScroll.addEventListener('touchend', e => {
+      if(!touching) return;
+      touching = false;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if(Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5){
+        selectedDate = addDays(selectedDate, dx < 0 ? 1 : -1);
+        renderAll();
+      }
+    }, { passive:true });
+  })();
+
+  /* ---------------- accesos directos del ícono (manifest shortcuts) ---------------- */
+  (function(){
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get('action');
+    if(action === 'new'){
+      setTimeout(() => { if(window.innerWidth <= 820) setMobileView('timeline'); openTaskModal(null); }, 300);
+    } else if(action === 'today'){
+      selectedDate = new Date(); selectedDate.setHours(0,0,0,0);
+      renderAll();
+      if(window.innerWidth <= 820) setMobileView('timeline');
+    }
+  })();
+
+  /* ---------------- init ---------------- */
+  applyTheme();
+  renderAll();
+  initMobileView();
+  setInterval(() => { if(sameDay(new Date(), selectedDate)) renderTimeline(); }, 60000);
+
+  /* ---------------- PWA: registrar service worker real ---------------- */
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(err => {
+        console.warn('No se pudo registrar el service worker:', err);
+      });
+    });
+  }
+
+  /* ---------------- PWA: banner de instalación (Android/Chrome/Edge) ---------------- */
+  let deferredInstallPrompt = null;
+  const installBanner = document.getElementById('install-banner');
+  const installBtn = document.getElementById('install-btn');
+  const installDismiss = document.getElementById('install-dismiss');
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if(localStorage.getItem('pwa_install_dismissed') !== '1'){
+      installBanner.classList.add('show');
+    }
+  });
+
+  if(installBtn){
+    installBtn.addEventListener('click', async () => {
+      installBanner.classList.remove('show');
+      if(!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+    });
+  }
+  if(installDismiss){
+    installDismiss.addEventListener('click', () => {
+      installBanner.classList.remove('show');
+      localStorage.setItem('pwa_install_dismissed', '1');
+    });
+  }
+  window.addEventListener('appinstalled', () => {
+    installBanner.classList.remove('show');
+    deferredInstallPrompt = null;
+  });
+
+  // iOS no soporta beforeinstallprompt: mostramos instrucciones manuales
+  function isIos(){ return /iphone|ipad|ipod/i.test(window.navigator.userAgent); }
+  function isInStandaloneMode(){ return ('standalone' in window.navigator) && window.navigator.standalone; }
+  if(isIos() && !isInStandaloneMode() && localStorage.getItem('pwa_ios_dismissed') !== '1'){
+    document.getElementById('ios-install-banner').classList.add('show');
+  }
+  const iosDismiss = document.getElementById('ios-install-dismiss');
+  if(iosDismiss){
+    iosDismiss.addEventListener('click', () => {
+      document.getElementById('ios-install-banner').classList.remove('show');
+      localStorage.setItem('pwa_ios_dismissed', '1');
+    });
+  }
+
+})();
+</script>
+</body>
+</html>
